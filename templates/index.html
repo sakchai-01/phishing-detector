@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Phishing Detection System</title>
+    <meta charset="UTF-8">
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; text-align: center; padding: 50px; background-color: #f4f7f6; }
+        .container { max-width: 850px; margin: auto; background: white; padding: 40px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        .alert { padding: 20px; margin: 20px 0; display: none; border-radius: 10px; font-weight: bold; font-size: 1.1em; }
+        .warning { background-color: #ffebee; color: #c62828; border: 1px solid #ef9a9a; }
+        .safe { background-color: #e8f5e9; color: #2e7d32; border: 1px solid #a5d6a7; }
+        
+        /* สไตล์ของ Badge ระดับความอันตราย */
+        .threat-badge {
+            display: inline-block;
+            padding: 6px 16px;
+            border-radius: 50px;
+            font-size: 0.9em;
+            font-weight: bold;
+            text-transform: uppercase;
+            margin-bottom: 15px;
+            color: white;
+        }
+
+        .compare-container { display: flex; gap: 20px; margin-top: 10px; text-align: left; }
+        .compare-box { flex: 1; padding: 20px; border-radius: 12px; border: 2px solid #ddd; transition: transform 0.2s; }
+        .compare-box:hover { transform: translateY(-5px); }
+        .fake { border-color: #ff5252; background-color: #fff8f8; box-shadow: 0 4px 12px rgba(255,82,82,0.1); }
+        .real { border-color: #4caf50; background-color: #f8fff8; box-shadow: 0 4px 12px rgba(76,175,80,0.1); }
+        .url-text { word-break: break-all; font-family: 'Courier New', Courier, monospace; color: #333; background: rgba(0,0,0,0.05); padding: 8px; border-radius: 5px; display: block; margin: 10px 0; }
+        h4 { margin-top: 0; display: flex; align-items: center; gap: 8px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>ระบบตรวจสอบเว็บไซต์ฟิชชิง 🛡️</h1>
+        <p style="color: #666;">วิเคราะห์ลิงก์ด้วย AI และฐานข้อมูล Global Blacklist</p>
+        
+        <div style="margin: 30px 0;">
+            <input type="text" id="urlInput" placeholder="วางลิงก์ที่สงสัยที่นี่..." style="width: 70%; padding: 15px; border-radius: 10px; border: 1px solid #ccc; outline: none; font-size: 1em;">
+            <button onclick="checkURL()" style="padding: 15px 30px; border-radius: 10px; border: none; background: #2196f3; color: white; cursor: pointer; font-weight: bold; margin-left: 10px; transition: 0.3s;">ตรวจสอบทันที</button>
+        </div>
+
+        <div id="resultBox" class="alert"></div>
+        <div id="comparisonArea"></div>
+    </div>
+
+    <script>
+        async function checkURL() {
+            const url = document.getElementById('urlInput').value;
+            const resultBox = document.getElementById('resultBox');
+            const comparisonArea = document.getElementById('comparisonArea');
+
+            if(!url) return alert("กรุณากรอก URL ก่อนตรวจสอบครับ");
+
+            // แสดงสถานะกำลังโหลด
+            resultBox.style.display = 'block';
+            resultBox.innerText = 'กำลังประมวลผลความเสี่ยง... 🔍';
+            resultBox.className = 'alert';
+            resultBox.style.backgroundColor = '#f5f5f5';
+            comparisonArea.innerHTML = ''; 
+
+            try {
+                const response = await fetch('/scan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: url })
+                });
+                const data = await response.json();
+
+                resultBox.innerText = data.message;
+                resultBox.className = 'alert ' + (data.status === 'warning' ? 'warning' : 'safe');
+                resultBox.style.backgroundColor = '';
+
+                if (data.status === 'warning' && data.details) {
+    const d = data.details;
+    
+    // กำหนดสี Badge
+    let badgeColor = '#9e9e9e';
+    if (d.threat_level === 'Critical') badgeColor = '#d50000';
+    else if (d.threat_level === 'High') badgeColor = '#ff5252';
+    else if (d.threat_level === 'Medium') badgeColor = '#ff9100';
+
+    // เตรียมการแสดงผล Official URL
+    const officialDisplay = d.official_url 
+        ? `<a href="${d.official_url}" target="_blank" style="color: #2e7d32; text-decoration: underline;">${d.official_url}</a>`
+        : `<span style="color: #666;">ไม่พบข้อมูลในระบบ (โปรดค้นหาผ่าน Google)</span>`;
+
+    comparisonArea.innerHTML = `
+        <div class="threat-badge" style="background-color: ${badgeColor};">
+            ระดับความเสี่ยง: ${d.threat_level || 'High'}
+        </div>
+        
+        <div class="compare-container">
+            <div class="compare-box fake">
+                <h4>❌ ลิงก์ที่คุณใส่ (ปลอม/เสี่ยง)</h4>
+                <span class="url-text">${d.fake_url}</span>
+                <p style="margin: 0;">แอบอ้างแบรนด์: <b style="color: #d32f2f;">${d.target_brand}</b></p>
+                <p style="font-size: 0.85em; color: #666; margin-top: 5px;">ประเภท: ${d.category}</p>
+            </div>
+            
+            <div class="compare-box real">
+                <h4>✅ ลิงก์จริงที่แนะนำ (ปลอดภัย)</h4>
+                <span class="url-text">${officialDisplay}</span>
+                <p style="margin: 0;">คำแนะนำ: <b style="color: #2e7d32;">เข้าใช้งานผ่านโดเมนหลักเท่านั้น</b></p>
+            </div>
+        </div>
+        
+        <div style="margin-top: 25px; padding: 15px; background: #fff3e0; border-radius: 10px; color: #e65100; font-size: 0.9em; text-align: left;">
+            <b>📢 คำแนะนำความปลอดภัย:</b> หากต้องกรอกข้อมูลส่วนตัวหรือรหัสผ่าน ให้สังเกตสะกดของ URL ทุกครั้ง ห้ามคลิกลิงก์ที่ส่งมาจาก SMS หรืออีเมลที่ไม่รู้จัก
+        </div>
+    `;
+}
+            } catch (error) {
+                resultBox.innerText = '⚠️ ไม่สามารถเชื่อมต่อกับระบบตรวจสอบได้';
+                resultBox.className = 'alert warning';
+            }
+        }
+    </script>
+</body>
+</html>
